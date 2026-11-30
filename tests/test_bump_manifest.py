@@ -5,7 +5,6 @@ preservation and single-v stripping — plus the already-correct cases so a
 future rewrite doesn't lose them.
 """
 import json
-import os
 import subprocess
 import sys
 from pathlib import Path
@@ -93,6 +92,8 @@ def test_no_change_when_already_at_version(tmp_path: Path) -> None:
     assert r.returncode == 0, r.stderr
     # No stdout means no files reported as changed.
     assert r.stdout.strip() == ""
+    # An unchanged version must not rewrite the file.
+    assert (tmp_path / "VERSION").stat().st_mtime_ns == mtime_before
 
 
 def test_pyproject_toml_bump(tmp_path: Path) -> None:
