@@ -16,7 +16,7 @@ Usage:
 Requires GH_TOKEN (PAT with repo+workflow scope) when run in Actions.
 Reads audit.json from the working dir (run audit.py first).
 """
-import argparse, base64, hashlib, json, os, re, subprocess, time
+import argparse, base64, hashlib, json, os, re, subprocess, time  # nosec B404
 
 OWNER = "s-b-repo"
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -57,7 +57,7 @@ def gh(path, method="GET", payload=None):
     inp = None
     if payload is not None:
         cmd += ["--input", "-"]; inp = json.dumps(payload)
-    r = subprocess.run(cmd, input=inp, capture_output=True, text=True, timeout=90)
+    r = subprocess.run(cmd, input=inp, capture_output=True, text=True, timeout=90)  # nosec - cmd built here, no shell
     return r.returncode, r.stdout, r.stderr
 
 

@@ -8,7 +8,7 @@ of ci-automation's reusable workflows:
 Usage:  python3 migrate.py [--only a,b] [--go]   (default: dry-run)
 Reads audit.json from the working dir (run audit.py first). Needs GH_TOKEN.
 """
-import argparse, base64, json, os, subprocess, time
+import argparse, base64, json, os, subprocess, time  # nosec B404
 
 OWNER = "s-b-repo"
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -28,7 +28,7 @@ def api(path, method="GET", fields=None):
     cmd = ["gh", "api", "--method", method, path]
     for k, v in (fields or {}).items():
         cmd += ["-f", f"{k}={v}"]
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=90)  # nosec - cmd built here, no shell
     if r.returncode != 0:
         return None, r.stderr.strip().split("\n")[-1][:90]
     try:

@@ -3,7 +3,7 @@
 Read-only. Writes audit.tsv + audit.json into the scratchpad."""
 import json
 import os
-import subprocess
+import subprocess  # nosec B404
 import sys
 from datetime import UTC, datetime, timedelta
 
@@ -14,7 +14,7 @@ SINCE = (datetime.now(UTC) - timedelta(days=7)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 def gh(args, default=None):
     try:
-        r = subprocess.run(["gh", *args], capture_output=True, text=True, timeout=60)
+        r = subprocess.run(["gh", *args], capture_output=True, text=True, timeout=60)  # nosec - fixed gh argv, no shell
     except FileNotFoundError:
         # `gh` is missing from PATH — unrecoverable, don't pretend the audit ran.
         sys.exit("error: `gh` CLI not found on PATH; install gh and retry")
