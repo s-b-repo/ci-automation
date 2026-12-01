@@ -9,11 +9,55 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
+      # Two shapes of C# project cannot compile on a runner, and neither says
+      # anything about the repository's own code:
+      #
+      #  1. A Unity project's generated csproj carries one HintPath per UnityEngine
+      #     assembly, all pointing at wherever the author had Unity installed
+      #     (I:\unity\2020.1.0f1\Editor\Data\Managed\... here).
+      #  2. A decompiled game mod references the game's managed assemblies by name
+      #     with no HintPath and no package (Assembly-CSharp, VRCSDK3,
+      #     Il2Cppmscorlib), which live in the game's install.
+      #
+      # Both need the engine or game installed, and no licence is configured here.
+      # Reporting "build failed" for them would be a permanent red that no change
+      # in the repository could clear, so the gate says why instead.
+      #
+      # A repository of loose .cs files with no project file is the same kind of
+      # "nothing to build here": restore and build would fail on "no project or
+      # solution file", which is also not something the repo's content decides.
+      - name: Detect an engine-dependent project
+        id: engine
+        run: |
+          projects=$(find . -name '*.csproj' -o -name '*.sln' | grep -c .)
+          hint=$(grep -rhoE '<HintPath>[A-Za-z]:[\\/]' --include='*.csproj' . | wc -l)
+          gamedll=$(grep -rhoE '<Reference Include="(Assembly-CSharp|Assembly-CSharp-firstpass|Il2Cppmscorlib|Il2CppSystem|VRCSDK2|VRCSDK3|VRCCore-Standalone|VRCCore-Editor|MelonLoader)"' --include='*.csproj' . | wc -l)
+          total=$((hint + gamedll))
+          if [ "$projects" -eq 0 ]; then
+            echo "engine_refs=-1" >> "$GITHUB_OUTPUT"
+            echo "No .csproj or .sln: a repository of loose C# files, nothing to restore or build."
+          else
+            echo "engine_refs=$total" >> "$GITHUB_OUTPUT"
+          fi
+          if [ "$total" -gt 0 ]; then
+            echo "This project's references come from an engine or game install:"
+            echo "  $hint reference(s) carry a HintPath into a local install (a drive path)"
+            echo "  $gamedll reference(s) name an assembly that ships inside a game"
+          fi
       - name: Restore
+        if: steps.engine.outputs.engine_refs == '0'
         run: dotnet restore
       - name: Build
+        if: steps.engine.outputs.engine_refs == '0'
         run: dotnet build --no-restore -c Release
+      - name: Build (engine-dependent project)
+        if: steps.engine.outputs.engine_refs != '0'
+        run: |
+          echo "Skipped: this project's references come from an engine or game"
+          echo "installation that no runner has, and no licence is configured here."
+          echo "CodeQL still scans the C# sources; the compile gate needs the engine."
       - name: Test + coverage (report-only)
+        if: steps.engine.outputs.engine_refs == '0'
         run: dotnet test --no-build -c Release --verbosity minimal --collect:"XPlat Code Coverage"
         continue-on-error: true
       - name: Upload coverage
