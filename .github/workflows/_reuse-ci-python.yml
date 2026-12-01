@@ -38,6 +38,9 @@ jobs:
           PYTHONPATH: .
         run: |
           if find . -path ./.git -prune -o -name 'test_*.py' -print -o -name '*_test.py' -print | grep -q . || [ -d tests ] || [ -d test ]; then
+            # bash -e aborts the step on pytest's non-zero exit before the exit
+            # code can be inspected, so the run is wrapped to capture it first.
+            set +e
             if python -c 'import pytest_cov' 2>/dev/null; then
               pytest -q --cov=. --cov-report=term-missing --cov-report=xml:coverage.xml
             else
@@ -45,6 +48,7 @@ jobs:
               pytest -q
             fi
             code=$?
+            set -e
             # 5 = no tests collected: "nothing to run", not a regression.
             if [ "$code" = "5" ]; then
               echo "pytest collected no tests - nothing to fail."
