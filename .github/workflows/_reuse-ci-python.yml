@@ -14,7 +14,12 @@ jobs:
           python -m pip install -U pip
           [ -f requirements.txt ] && pip install -r requirements.txt || true
           { [ -f pyproject.toml ] || [ -f setup.py ] || [ -f setup.cfg ]; } && { pip install -e . || pip install . || true; } || true
-          pip install ruff pytest pytest-cov pip-audit bandit mypy || true
+          # Separate installs, each best-effort on its own: one failing package
+          # used to take pytest-cov down with it and the coverage args then made
+          # the test step exit 4 ("unrecognized arguments: --cov") on repos whose
+          # tests actually passed.
+          pip install pytest pytest-cov || true
+          pip install ruff bandit mypy pip-audit || true
       - name: Ruff lint (report-only)
         run: ruff check .
         continue-on-error: true
@@ -27,7 +32,19 @@ jobs:
       - name: Tests + coverage
         run: |
           if find . -path ./.git -prune -o -name 'test_*.py' -print -o -name '*_test.py' -print | grep -q . || [ -d tests ] || [ -d test ]; then
-            pytest -q --cov=. --cov-report=term-missing --cov-report=xml:coverage.xml
+            if python -c 'import pytest_cov' 2>/dev/null; then
+              pytest -q --cov=. --cov-report=term-missing --cov-report=xml:coverage.xml
+            else
+              # Coverage is a report, not a gate: run the tests anyway.
+              pytest -q
+            fi
+            code=$?
+            # 5 = no tests collected: "nothing to run", not a regression.
+            if [ "$code" = "5" ]; then
+              echo "pytest collected no tests - nothing to fail."
+              exit 0
+            fi
+            exit "$code"
           else
             echo "No tests found; skipping pytest. (Add tests to raise coverage.)"
           fi
