@@ -1,6 +1,16 @@
 name: _reuse-codeql
 
 # Reusable CodeQL analysis. Called by a repo's codeql.yml; runs in that repo.
+#
+# The caller passes a comma separated `language` list and a `build_mode`.
+# The list is split (one step, because actionlint does not accept nested
+# function calls in expressions) into a matrix so every language can pick
+# its own build mode: CodeQL's `autobuild` only exists for C/C++, C#, Go,
+# Java and Swift. For javascript-typescript, python, ruby and actions the
+# analyzer dies with "does not support the autobuild builder" and the whole
+# job fails with "CodeQL job status was configuration error", so those
+# languages are pinned to build-mode `none`, which is also right for
+# interpreted code.
 on:
   workflow_call:
     inputs:
@@ -18,19 +28,42 @@ permissions:
   actions: read
 
 jobs:
+  split:
+    runs-on: ubuntu-latest
+    outputs:
+      languages: ${{ steps.split.outputs.languages }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: split
+        env:
+          # passed through env: so GitHub cannot expand it into the shell line
+          LANGUAGES: ${{ inputs.language }}
+        run: |
+          python - "$LANGUAGES" >> "$GITHUB_OUTPUT" <<'PY'
+          import json, sys
+
+          langs = [l.strip() for l in sys.argv[1].split(",") if l.strip()]
+          print(f"languages={json.dumps(langs)}")
+          PY
+
   analyze:
-    name: Analyze (${{ inputs.language }})
+    name: Analyze (${{ matrix.language }})
+    needs: split
     runs-on: ubuntu-latest
     timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        language: ${{ fromJSON(needs.split.outputs.languages) }}
     steps:
       - uses: actions/checkout@v4
       - name: Initialize CodeQL
         uses: github/codeql-action/init@v3
         with:
-          languages: ${{ inputs.language }}
-          build-mode: ${{ inputs.build_mode }}
+          languages: ${{ matrix.language }}
+          build-mode: ${{ (matrix.language == 'javascript-typescript' || matrix.language == 'python' || matrix.language == 'ruby' || matrix.language == 'actions') && 'none' || inputs.build_mode }}
           queries: security-and-quality
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@v3
         with:
-          category: "/language:${{ inputs.language }}"
+          category: "/language:${{ matrix.language }}"
