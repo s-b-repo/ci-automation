@@ -33,7 +33,7 @@ jobs:
     outputs:
       languages: ${{ steps.split.outputs.languages }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - id: split
         env:
           # passed through env: so GitHub cannot expand it into the shell line
@@ -56,7 +56,7 @@ jobs:
       matrix:
         language: ${{ fromJSON(needs.split.outputs.languages) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Initialize CodeQL
         uses: github/codeql-action/init@v3
         with:

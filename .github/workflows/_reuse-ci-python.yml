@@ -5,7 +5,7 @@ jobs:
   python:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # OCR-backed handlers shell out to tesseract; where it is missing the
       # engine answers 503 and the tests that exercise it cannot run.
       - name: Install OCR and image tooling (best-effort)
