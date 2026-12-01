@@ -28,10 +28,14 @@ jobs:
       # solution file", which is also not something the repo's content decides.
       - name: Detect an engine-dependent project
         id: engine
+        # The runners' default shell is `bash -eo pipefail`, and a grep that
+        # matches nothing exits 1 — which would abort the step for every
+        # ordinary project. Each probe ends in `|| true` so "no match" is a
+        # count of zero rather than a failure.
         run: |
-          projects=$(find . -name '*.csproj' -o -name '*.sln' | grep -c .)
-          hint=$(grep -rhoE '<HintPath>[A-Za-z]:[\\/]' --include='*.csproj' . | wc -l)
-          gamedll=$(grep -rhoE '<Reference Include="(Assembly-CSharp|Assembly-CSharp-firstpass|Il2Cppmscorlib|Il2CppSystem|VRCSDK2|VRCSDK3|VRCCore-Standalone|VRCCore-Editor|MelonLoader)"' --include='*.csproj' . | wc -l)
+          projects=$(find . -name '*.csproj' -o -name '*.sln' | grep -c . || true)
+          hint=$(grep -rhoE '<HintPath>[A-Za-z]:[\\/]' --include='*.csproj' . | wc -l || true)
+          gamedll=$(grep -rhoE '<Reference Include="(Assembly-CSharp|Assembly-CSharp-firstpass|Il2Cppmscorlib|Il2CppSystem|VRCSDK2|VRCSDK3|VRCCore-Standalone|VRCCore-Editor|MelonLoader)"' --include='*.csproj' . | wc -l || true)
           total=$((hint + gamedll))
           if [ "$projects" -eq 0 ]; then
             echo "engine_refs=-1" >> "$GITHUB_OUTPUT"
