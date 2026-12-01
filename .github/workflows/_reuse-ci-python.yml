@@ -25,6 +25,12 @@ jobs:
         run: mypy --ignore-missing-imports --no-error-summary . || true
         continue-on-error: true
       - name: Tests + coverage
+        # A flat layout (a package directory, no installable dist-info) imports its
+        # own modules in the tests. Without the repo root on the path, pytest
+        # fails with ModuleNotFoundError on every import, which reads as a test
+        # failure rather than an uninstalled package.
+        env:
+          PYTHONPATH: .
         run: |
           if find . -path ./.git -prune -o -name 'test_*.py' -print -o -name '*_test.py' -print | grep -q . || [ -d tests ] || [ -d test ]; then
             pytest -q --cov=. --cov-report=term-missing --cov-report=xml:coverage.xml
