@@ -4,7 +4,6 @@ Covers: no-tag debut path, Conventional-Commit bump precedence, `type!:`
 breaking marker, BREAKING CHANGE footer, force overrides, and the
 [skip release] escape hatch.
 """
-import os
 import subprocess
 from pathlib import Path
 

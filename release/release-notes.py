@@ -6,7 +6,7 @@ Conventional-Commit type. Works with direct-to-main commits, not just PRs.
 Release-bump commits (`chore(release): ...`) and bot authors are excluded.
 """
 import re
-import subprocess
+import subprocess  # nosec B404
 import sys
 
 prev = sys.argv[1] if len(sys.argv) > 1 else "none"
@@ -17,7 +17,7 @@ rng = [] if prev in ("", "none") else [f"{prev}..HEAD"]
 proc = subprocess.run(
     ["git", "log", "--no-merges", "--format=%H%x1f%h%x1f%s%x1f%an", *rng],
     capture_output=True, text=True,
-)
+)  # nosec - fixed git argv, no shell
 if proc.returncode != 0:
     sys.stderr.write(proc.stderr)
     sys.exit(f"git log failed (exit {proc.returncode})")
