@@ -9,9 +9,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 'lts/*'
+      # bun.lock means the project's test script is usually `bun test`, which
+      # npm test cannot run: install bun so the suite actually executes.
+      - name: Install bun (when the repo uses it)
+        if: hashFiles('bun.lock') != ''
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
       - name: Install
         run: |
-          if [ -f package.json ]; then npm ci || npm install
+          if [ -f package.json ]; then
+            if [ -f bun.lock ]; then bun install --frozen-lockfile || bun install
+            else npm ci || npm install; fi
           else echo "No root package.json — not a root-level Node project; skipping."; fi
       - name: Lint (report-only)
         run: npm run lint --if-present
@@ -26,6 +35,7 @@ jobs:
         run: |
           if [ ! -f package.json ]; then echo "No package.json; skipping tests."
           elif grep -q 'no test specified' package.json; then echo "Placeholder test script; skipping."
+          elif [ -f bun.lock ]; then bun test
           else npm test --if-present; fi
       - name: Coverage (report-only)
         run: |
