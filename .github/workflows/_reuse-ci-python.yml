@@ -6,6 +6,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # OCR-backed handlers shell out to tesseract; where it is missing the
+      # engine answers 503 and the tests that exercise it cannot run.
+      - name: Install OCR and image tooling (best-effort)
+        run: |
+          sudo apt-get update -qq || true
+          sudo apt-get install -y -qq tesseract-ocr libimage-exiftool-perl poppler-utils || true
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
