@@ -51,6 +51,12 @@ jobs:
     needs: split
     runs-on: ubuntu-latest
     timeout-minutes: 360
+    # Code scanning (uploading results / reading alerts) requires GitHub
+    # Advanced Security, which private repos on this account do not have:
+    # the analyze step then dies with "Code scanning is not enabled".
+    # Such repos cannot satisfy this gate, so it must not block their PRs
+    # (report-and-skip); public repos keep full blocking behaviour.
+    continue-on-error: ${{ github.event.repository.private == true }}
     strategy:
       fail-fast: false
       matrix:
