@@ -61,3 +61,20 @@ credential/cookie stealers, spoofing/fraud) and skips non-code repos. Adjust the
 
 Highest wins since the last `vX.Y.Z` tag: `feat!:`/`BREAKING CHANGE` → major,
 `feat:` → minor, everything else → patch. `[skip release]` suppresses.
+
+## Python callers that need post-quantum TLS
+
+`_reuse-ci-python.yml` keeps the runner's OpenSSL unless the caller passes
+`openssl: '3.5'`, which builds and pins OpenSSL 3.5 (ML-DSA-65 /
+X25519MLKEM768) — Ubuntu runner images ship OpenSSL 3.0:
+
+```yaml
+jobs:
+  python:
+    uses: s-b-repo/ci-automation/.github/workflows/_reuse-ci-python.yml@main
+    with:
+      openssl: '3.5'
+```
+
+Mixed-language repos add one caller job per language in the same file (e.g.
+`_reuse-ci-cpp.yml`, `_reuse-ci-shell.yml`).

@@ -1,11 +1,48 @@
 name: _reuse-ci-python
 on:
-  workflow_call: {}
+  workflow_call:
+    inputs:
+      openssl:
+        description: >-
+          Install this OpenSSL from source before testing (default '' = keep the
+          runner's system OpenSSL, the previous behaviour). Pass '3.5' when the
+          repo's tests exercise post-quantum TLS (ML-DSA-65, X25519MLKEM768):
+          Ubuntu runner images ship OpenSSL 3.0, which cannot run those paths.
+        type: string
+        required: false
+        default: ''
 jobs:
   python:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      # Repos whose tests exercise post-quantum TLS need OpenSSL 3.5 (the code
+      # paths raise before any handshake otherwise). Runner images carry 3.0, so
+      # build the pinned LTS from source and put its bin/ and lib/ ahead of the
+      # system ones. Everything downstream - the openssl CLI subprocess and
+      # CPython's ssl module, which links libssl.so.3 - picks 3.5 up.
+      - name: Install OpenSSL from source (opt-in)
+        if: inputs.openssl != ''
+        env:
+          OPENSSL_VERSION: ${{ inputs.openssl }}
+        run: |
+          set -euo pipefail
+          case "$OPENSSL_VERSION" in
+            3.5|3.5.10) version=3.5.10 ;;
+            *) echo "::error::unsupported OpenSSL '$OPENSSL_VERSION' (known: 3.5)"; exit 2 ;;
+          esac
+          tarball="openssl-${version}.tar.gz"
+          curl -fsSL --retry 3 -o "$tarball" \
+            "https://github.com/openssl/openssl/releases/download/openssl-${version}/${tarball}"
+          echo "809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03  ${tarball}" | sha256sum -c -
+          tar xf "$tarball"
+          cd "openssl-${version}"
+          ./config --prefix=/usr/local/openssl --openssldir=/usr/local/openssl shared no-tests
+          make -j"$(nproc)"
+          sudo make install_sw install_ssldirs
+          echo "/usr/local/openssl/bin" >> "$GITHUB_PATH"
+          echo "LD_LIBRARY_PATH=/usr/local/openssl/lib:${LD_LIBRARY_PATH:-}" >> "$GITHUB_ENV"
+          /usr/local/openssl/bin/openssl version
       # OCR-backed handlers shell out to tesseract; where it is missing the
       # engine answers 503 and the tests that exercise it cannot run.
       - name: Install OCR and image tooling (best-effort)
@@ -26,6 +63,9 @@ jobs:
           # tests actually passed.
           pip install pytest pytest-cov || true
           pip install ruff bandit mypy pip-audit || true
+      - name: Report TLS backend
+        if: inputs.openssl != ''
+        run: python -c "import ssl; print(ssl.OPENSSL_VERSION)"
       - name: Ruff lint (report-only)
         run: ruff check .
         continue-on-error: true
