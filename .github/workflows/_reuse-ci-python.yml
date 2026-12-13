@@ -12,7 +12,7 @@ jobs:
         run: |
           sudo apt-get update -qq || true
           sudo apt-get install -y -qq tesseract-ocr libimage-exiftool-perl poppler-utils || true
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Install (best-effort)
