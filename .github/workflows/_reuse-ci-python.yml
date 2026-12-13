@@ -5,7 +5,13 @@ jobs:
   python:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+      # OCR-backed handlers shell out to tesseract; where it is missing the
+      # engine answers 503 and the tests that exercise it cannot run.
+      - name: Install OCR and image tooling (best-effort)
+        run: |
+          sudo apt-get update -qq || true
+          sudo apt-get install -y -qq tesseract-ocr libimage-exiftool-perl poppler-utils || true
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -14,7 +20,12 @@ jobs:
           python -m pip install -U pip
           [ -f requirements.txt ] && pip install -r requirements.txt || true
           { [ -f pyproject.toml ] || [ -f setup.py ] || [ -f setup.cfg ]; } && { pip install -e . || pip install . || true; } || true
-          pip install ruff pytest pytest-cov pip-audit bandit mypy || true
+          # Separate installs, each best-effort on its own: one failing package
+          # used to take pytest-cov down with it and the coverage args then made
+          # the test step exit 4 ("unrecognized arguments: --cov") on repos whose
+          # tests actually passed.
+          pip install pytest pytest-cov || true
+          pip install ruff bandit mypy pip-audit || true
       - name: Ruff lint (report-only)
         run: ruff check .
         continue-on-error: true
@@ -25,9 +36,31 @@ jobs:
         run: mypy --ignore-missing-imports --no-error-summary . || true
         continue-on-error: true
       - name: Tests + coverage
+        # A flat layout (a package directory, no installable dist-info) imports its
+        # own modules in the tests. Without the repo root on the path, pytest
+        # fails with ModuleNotFoundError on every import, which reads as a test
+        # failure rather than an uninstalled package.
+        env:
+          PYTHONPATH: .
         run: |
           if find . -path ./.git -prune -o -name 'test_*.py' -print -o -name '*_test.py' -print | grep -q . || [ -d tests ] || [ -d test ]; then
-            pytest -q --cov=. --cov-report=term-missing --cov-report=xml:coverage.xml
+            # bash -e aborts the step on pytest's non-zero exit before the exit
+            # code can be inspected, so the run is wrapped to capture it first.
+            set +e
+            if python -c 'import pytest_cov' 2>/dev/null; then
+              pytest -q --cov=. --cov-report=term-missing --cov-report=xml:coverage.xml
+            else
+              # Coverage is a report, not a gate: run the tests anyway.
+              pytest -q
+            fi
+            code=$?
+            set -e
+            # 5 = no tests collected: "nothing to run", not a regression.
+            if [ "$code" = "5" ]; then
+              echo "pytest collected no tests - nothing to fail."
+              exit 0
+            fi
+            exit "$code"
           else
             echo "No tests found; skipping pytest. (Add tests to raise coverage.)"
           fi
