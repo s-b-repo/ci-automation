@@ -32,6 +32,12 @@ jobs:
             *) echo "::error::unsupported OpenSSL '$OPENSSL_VERSION' (known: 3.5)"; exit 2 ;;
           esac
           tarball="openssl-${version}.tar.gz"
+          # Build inside $RUNNER_TEMP, never the checked-out workspace: the
+          # extracted tree ships test_*.py / fuzz helpers that the lint, type
+          # and coverage steps scan afterwards, drowning their findings.
+          build="$RUNNER_TEMP/openssl-build"
+          mkdir -p "$build"
+          cd "$build"
           curl -fsSL --retry 3 -o "$tarball" \
             "https://github.com/openssl/openssl/releases/download/openssl-${version}/${tarball}"
           echo "809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03  ${tarball}" | sha256sum -c -
