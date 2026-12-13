@@ -47,7 +47,7 @@ fi
 
 # Escape hatch on the HEAD commit.
 head_msg="$(git log -1 --format='%B')"
-if printf '%s' "$head_msg" | grep -qiE '\[skip release\]|\[release skip\]'; then
+if grep -qiE '\[skip release\]|\[release skip\]' <<< "$head_msg"; then
   echo "next_version="; echo "bump=none"; echo "prev=${prev:-none}"; exit 0
 fi
 
@@ -55,13 +55,13 @@ bump="none"
 rank() { case "$1" in major) echo 3;; minor) echo 2;; patch) echo 1;; *) echo 0;; esac; }
 raise() { if [ "$(rank "$1")" -gt "$(rank "$bump")" ]; then bump="$1"; fi; }
 
-if printf '%s' "$bodies" | grep -qE 'BREAKING[ -]CHANGE'; then
+if grep -qE 'BREAKING[ -]CHANGE' <<< "$bodies"; then
   raise major
 fi
 
 for s in "${subjects[@]:-}"; do
   [ -z "$s" ] && continue
-  if printf '%s' "$s" | grep -qE '^[a-zA-Z]+(\([^)]*\))?!:'; then raise major; fi
+  if grep -qE '^[a-zA-Z]+(\([^)]*\))?!:' <<< "$s"; then raise major; fi
   t="$(printf '%s' "$s" | sed -nE 's/^([a-zA-Z]+)(\([^)]*\))?!?:.*/\1/p' | tr '[:upper:]' '[:lower:]')"
   case "$t" in
     feat)  raise minor ;;
