@@ -8,7 +8,8 @@ each file it changed (one per line), and exits 0 even when nothing matched so a
 release is never blocked by a missing/unusual manifest. stdlib only.
 
 Supported: Cargo.toml ([workspace.package] or [package]), package.json,
-pyproject.toml ([project] or [tool.poetry]), pubspec.yaml, VERSION/VERSION.txt.
+pyproject.toml ([project] or [tool.poetry]), pubspec.yaml, VERSION/VERSION.txt,
+and the top entry of debian/changelog when present.
 """
 import json
 import re
@@ -101,6 +102,24 @@ if p.is_file():
     out, n = re.subn(
         r"(?m)^(version:\s*)\d+\.\d+\.\d+(\+[^\s#]+)?",
         rf"\g<1>{version}\g<2>",
+        txt,
+        count=1,
+    )
+    if n and out != txt:
+        write(p, out)
+
+# --- debian/changelog -----------------------------------------------------
+# Keep the top entry's upstream version in step with the manifest version.
+# Projects with a version-sync gate (e.g. scripts/check-debian-version.sh)
+# would otherwise fail every automated release: the bump advances Cargo.toml
+# but not the hand-maintained changelog. Only the first entry is rewritten,
+# and its Debian revision suffix (-1, -2, ...) is preserved.
+p = Path("debian/changelog")
+if p.is_file():
+    txt = p.read_text(encoding="utf-8")
+    out, n = re.subn(
+        r"(?m)^([A-Za-z0-9][A-Za-z0-9+.-]* \()\d+\.\d+\.\d+((?:-[0-9A-Za-z.+~]+)?)(\))",
+        rf"\g<1>{version}\g<2>\g<3>",
         txt,
         count=1,
     )

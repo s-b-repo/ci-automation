@@ -108,3 +108,33 @@ def test_pyproject_toml_bump(tmp_path: Path) -> None:
     assert '[project]\nname = "x"\nversion = "0.2.0"' in text
     # Other tables must not be touched.
     assert '[tool.other]\nversion = "7.7.7"' in text
+
+
+def test_debian_changelog_top_entry_bumped(tmp_path: Path) -> None:
+    d = tmp_path / "debian"
+    d.mkdir()
+    (d / "changelog").write_text(
+        "camio (0.8.0-2) kali-dev; urgency=medium\n\n  * Sync.\n\n"
+        "camio (0.7.0-1) kali-dev; urgency=medium\n\n  * Initial.\n",
+        encoding="utf-8",
+    )
+    r = run(tmp_path, "0.8.6")
+    assert r.returncode == 0, r.stderr
+    text = (d / "changelog").read_text()
+    # Top entry upstream version advances, Debian revision preserved.
+    assert text.startswith("camio (0.8.6-2) kali-dev")
+    # Older entries are historical and untouched.
+    assert "camio (0.7.0-1) kali-dev" in text
+
+
+def test_debian_changelog_noop_when_current(tmp_path: Path) -> None:
+    d = tmp_path / "debian"
+    d.mkdir()
+    (d / "changelog").write_text(
+        "camio (0.8.6-1) kali-dev; urgency=medium\n", encoding="utf-8",
+    )
+    before = (d / "changelog").stat().st_mtime_ns
+    r = run(tmp_path, "0.8.6")
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.strip() == ""
+    assert (d / "changelog").stat().st_mtime_ns == before
