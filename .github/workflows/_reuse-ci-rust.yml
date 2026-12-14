@@ -44,10 +44,14 @@ jobs:
         run: cargo clippy --workspace --all-targets --all-features
         continue-on-error: true
       - name: Build
+        # bash on every platform: Windows runners default to PowerShell,
+        # which cannot parse the POSIX test syntax.
+        shell: bash
         run: |
           if [ -f Cargo.toml ]; then cargo build --workspace --all-targets
           else echo "No root Cargo.toml — not a root-level crate; skipping build."; fi
       - name: Test
+        shell: bash
         run: |
           if [ -f Cargo.toml ]; then cargo test --workspace
           else echo "No root Cargo.toml; skipping tests."; fi
